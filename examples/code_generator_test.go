@@ -1,6 +1,7 @@
 package katatinyurl
 
 import (
+	"fmt"
 	"regexp"
 	"testing"
 )
@@ -21,11 +22,12 @@ func TestCodeGenerator(t *testing.T) {
 		assertNotEquals(t, code1, code2)
 	})
 	t.Run("it contains only alphanumeric characters", func(t *testing.T) {
-		pattern := regexp.MustCompile(`^[a-zA-Z0-9]{CODE_LENGTH}$`)
+		pattern := fmt.Sprintf(`^[a-zA-Z0-9]{%d}$`, CODE_LENGTH)
+		re := regexp.MustCompile(pattern)
 
 		for i := range 100 {
 			code := GenerateCode()
-			if !pattern.MatchString(code) {
+			if !re.MatchString(code) {
 				t.Errorf("Iteration %d: Code %q is invalid", i, code)
 			}
 		}

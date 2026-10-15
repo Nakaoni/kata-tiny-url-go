@@ -260,7 +260,7 @@ Modifies le code pour que les tests soient groupés de façon logique.
 
 ## Benchmark
 
-Avant de commencer le prochain comportement, découvrons un autre facette permettant de tester notre code qui est le test de la performance.
+Avant de commencer le prochain comportement, découvrons un autre facette permettant de tester notre code : le test de performance.
 
 Regardons un peu ce que notre code fait en faisant un benchmark. Ajoutons ce test dans notre fichier `code_generator_test.go`:
 
@@ -273,6 +273,7 @@ func BenchmarkGenerateCode(b *testing.B) {
 ```
 
 > Le nom des tests benchmark doivent commencer par le prefix `Benchmark`
+> Noter que nous avons besoin de `testing.B` ici pour utiliser les fonctionnalités pour tester la performance.
 
 Lançons le test avec le benchmark:
 ```sh
@@ -283,11 +284,11 @@ Voici le résultat:
 ```sh
 goos: darwin
 goarch: arm64
-pkg: github.com/erwin-studapart/kata-tiny-url-go
+pkg: github.com/nakaoni/kata-tiny-url-go
 cpu: Apple M2 Pro
 BenchmarkGenerateCode-10    	 5952742	       182.8 ns/op	      56 B/op	      11 allocs/op
 PASS
-ok  	github.com/erwin-studapart/kata-tiny-url-go	1.365s
+ok  	github.com/nakaoni/kata-tiny-url-go	1.365s
 ```
 
 La ligne qui nous intéresse est celle-ci :
@@ -296,10 +297,12 @@ BenchmarkGenerateCode-10    	 5952742	       182.8 ns/op	      56 B/op	      11 
 ```
 
 Décrivons-la : \
-La fonction a été exécutée **5952742** en 1 second (1 seconde étant la valeur par défaut du benchmark).
+La fonction a été exécutée **5 952 742** en 1 second (1 seconde étant la valeur par défaut du benchmark).
 En moyenne, elle a durée **182.8** nanosecondes d'exécution, **56** Bytes de mémoire et **11** allocations en mémoire.
 
-Ce qui interpelle le plus, c'est **56** Bytes allouées et **11** allocations en mémoire alors qu'on demande une chaîne de caractère d'une longueur de 6, on devrait n'avoir que **8** Bytes allouées (minimum allouable). 
+Ce qui interpelle le plus, c'est **56** Bytes allouées et **11** allocations en mémoire alors qu'on demande une chaîne de caractère d'une longueur de 6, on devrait n'avoir que **8** Bytes allouées (memory alignment). 
+
+> un `char` est égale à 1 bytes, la chaîne de caractère à une longueur de 6 donc 6 bytes + 1 byte pour le caractère nul `\0` = 7 bytes. Cependant, nous sommes sur un architecture `arm64` donc 64 bits donc pour des raisons de performances, on occupe une mémoire de 8 bytes (padding).
 
 Pourquoi ?
 
@@ -317,7 +320,7 @@ BenchmarkGenerateCode-10    	25664548	        46.48 ns/op	       8 B/op	       1
 En optimisant, on gagne nettement en performance ! Sur un projet en production, cela peut faire une nette différence sur les coûts d'usage.
 
 > [!Note]
-> Il est possible que tu doives défaire des choses introduites précédemment par le refactor.
+> Il est possible que tu doives défaire des choses introduites précédemment lors de la phase de refactor.
 
 Voici à quoi ressemble mon code maintenant:
 ```go
@@ -352,21 +355,28 @@ func GenerateCode() string {
 Passons au dernier comportement. Écrivons le test:
 
 ```go
-import "regexp"
+import (
+    "fmt"
+    "regexp"
+    "testing"
+)
 
 func TestCodeGenerator(t *testing.T) {
 	t.Run("it contains only alphanumeric characters", func(t *testing.T) {
-		pattern := regexp.MustCompile(`^[a-zA-Z0-9]{CODE_LENGTH}$`)
+        pattern := fmt.Sprintf(`^[a-zA-Z0-9]{%d}$`, CODE_LENGTH)
+		re := regexp.MustCompile(pattern)
 
 		for i := range 100 {
 			code := GenerateCode()
-			if !pattern.MatchString(code) {
+			if !re.MatchString(code) {
 				t.Errorf("Iteration %d: Code %q is invalid", i, code)
 			}
 		}
 	})
 }
 ```
+
+Ici, on importe un nouveau package `regexp` qui nous permet de tester des patterns.
 
 Exécute le test et confirme que celui-ci échoue:
 ```sh
